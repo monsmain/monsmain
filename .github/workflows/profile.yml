@@ -1,0 +1,79 @@
+name: Refresh profile
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "scripts/**"
+      - ".github/workflows/profile.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-refresh
+  cancel-in-progress: true
+
+jobs:
+  build-assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate profile SVGs
+        env:
+          # بدون تنظیم Secret هم برای ریپوهای Public کار می‌کند.
+          # اگر آمار ریپوهای Private را هم می‌خواهی، یک PAT با نام PROFILE_TOKEN اضافه کن.
+          GH_TOKEN: ${{ secrets.PROFILE_TOKEN || github.token }}
+          GH_USERNAME: ${{ github.repository_owner }}
+          OUTPUT_DIR: metrics-out
+        run: python scripts/generate_profile.py
+
+      - name: Publish SVGs to profile-metrics branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd metrics-out
+          git init -b profile-metrics
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "chore: update profile SVGs [skip ci]"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" profile-metrics
+
+  build-snake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate contribution snake SVGs
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: |
+            dist/snake-light.svg?color_snake=#0f766e&color_dots=#ebedf0,#99f6e4,#2dd4bf,#0d9488,#115e59
+            dist/snake-dark.svg?color_snake=#2dd4bf&color_dots=#161b22,#042f2e,#115e59,#0d9488,#2dd4bf
+        env:
+          GITHUB_TOKEN: ${{ secrets.PROFILE_TOKEN || github.token }}
+
+      - name: Publish snake SVGs to output branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          git init -b output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "chore: update contribution snake [skip ci]"
+          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" output
