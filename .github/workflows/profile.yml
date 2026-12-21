@@ -2,7 +2,7 @@ name: Refresh profile
 
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
   push:
     branches:
@@ -33,8 +33,6 @@ jobs:
 
       - name: Generate profile SVGs
         env:
-          # بدون تنظیم Secret هم برای ریپوهای Public کار می‌کند.
-          # اگر آمار ریپوهای Private را هم می‌خواهی، یک PAT با نام PROFILE_TOKEN اضافه کن.
           GH_TOKEN: ${{ secrets.PROFILE_TOKEN || github.token }}
           GH_USERNAME: ${{ github.repository_owner }}
           OUTPUT_DIR: metrics-out
